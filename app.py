@@ -68,9 +68,35 @@ def simple_reconstruct(patches, mask):
     return rec
 
 # Try to load a model (best-effort). The app uses a fallback if load fails.
+import gdown
+
+# Automatic model download settings
 MODEL_PATH = os.path.join('pth', 'model_epoch_30.pth')
+os.makedirs('pth', exist_ok=True)
+
+# Replace with your Drive file ID (from the share link)
+FILE_ID = "1y6qwJO3BqGPeXeNb3ppGDYkxsvLMcDrb"
+URL = f"https://drive.google.com/uc?id={FILE_ID}"
+
 model_loaded = False
 model = None
+
+# Download model automatically if not present
+if not os.path.exists(MODEL_PATH):
+    with st.spinner("Downloading trained MAE model (~400MB)... This may take a few minutes."):
+        try:
+            gdown.download(URL, MODEL_PATH, quiet=False)
+        except Exception as e:
+            st.warning(f"Auto-download failed: {e}")
+
+# Try loading model
+if os.path.exists(MODEL_PATH):
+    try:
+        ckpt = torch.load(MODEL_PATH, map_location='cpu')
+        st.success("Model checkpoint is available at pth/model_epoch_30.pth")
+        model_loaded = True
+    except Exception as e:
+        st.warning(f'Could not load checkpoint: {e}')
 
 if os.path.exists(MODEL_PATH):
     try:
@@ -92,6 +118,8 @@ with col1:
     mask_ratio = st.slider('Mask ratio (fraction of patches masked)', min_value=0.0, max_value=0.95, value=0.75, step=0.05)
     use_model = st.checkbox('Attempt to use checkpoint model (if compatible)', value=False)
     reconstruct_btn = st.button('Reconstruct')
+    st.markdown('---')
+    st.markdown('Checkpoint will be downloaded automatically if missing.')
 
 with col2:
     st.markdown('## Outputs')
@@ -140,6 +168,8 @@ if reconstruct_btn:
         orig_slot.image(orig_img, use_container_width=True)
         masked_slot.image(masked_img, use_container_width=True)
         recon_slot.image(recon_img, use_container_width=True)
+
+    # checkpoint auto-download handled at startup; model (if present) was attempted to be loaded
 
 # Show preview of uploaded image immediately so user knows upload succeeded
 if uploaded is not None:
